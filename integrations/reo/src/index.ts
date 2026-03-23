@@ -1,40 +1,32 @@
 import {
     createIntegration,
+    createComponent,
     ExposableError,
-    FetchPublishScriptEventCallback,
-    RuntimeContext,
-    RuntimeEnvironment,
 } from '@gitbook/runtime';
 
-import script from './script.raw.js';
+export default createIntegration({
+    components: [],
+    fetch: async (request, context) => {
+        const clientId =
+            context.environment.spaceInstallation?.configuration?.client_id;
 
-type ReoDotDevRuntimeContext = RuntimeContext<
-    RuntimeEnvironment<
-        {},
-        {
-            tracking_id?: string;
+        if (!clientId) {
+            throw new ExposableError('Missing Reo Client ID in configuration.');
         }
-    >
->;
 
-export const handleFetchEvent: FetchPublishScriptEventCallback = async (
-    event,
-    { environment }: ReoDotDevRuntimeContext,
-) => {
-    const trackingId = environment.siteInstallation?.configuration?.tracking_id;
-
-    if (!trackingId) {
-        throw new ExposableError(`The Reo.Dev tracking ID is missing from the configuration.`);
-    }
-
-    return new Response((script as string).replace('<TO_REPLACE>', trackingId), {
-        headers: {
-            'Content-Type': 'application/javascript',
-            'Cache-Control': 'max-age=604800',
-        },
-    });
-};
-
-export default createIntegration<ReoDotDevRuntimeContext>({
-    fetch_published_script: handleFetchEvent,
+        return new Response(
+            `<!-- Start of Reo Javascript -->
+<script type="text/javascript">
+  !function(){var e,t,n;
+  e="${clientId}",
+  t=function(){Reo.init({clientID:"${clientId}"})},
+  (n=document.createElement("script")).src="https://static.reo.dev/"+e+"/reo.js",
+  n.defer=true,
+  n.onload=t,
+  document.head.appendChild(n)}();
+</script>
+<!-- End of Reo Javascript -->`,
+            { headers: { 'Content-Type': 'text/html' } }
+        );
+    },
 });
